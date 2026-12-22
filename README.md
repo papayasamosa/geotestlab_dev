@@ -1,249 +1,138 @@
 # GeoTestLab
 
-Build statistically balanced test and control groups for geo-testing — no coding required.
-
-## Current status
-
-`geotestmatch.py` remains the Streamlit application entry point, but it now
-keeps the UI and thin adapters; the domain logic lives in Streamlit-free, typed
-packages under `geotestlab/`:
-
-- `geotestlab/data/` — ingestion, data quality, region mapping, period quality.
-- `geotestlab/matching/` — structural and KPI-pattern matching.
-- `geotestlab/validation/` — counterfactual validation (model matrix,
-  regularised models, rolling origin, placebo, Counterfactual Confidence).
-- `geotestlab/bayesian/` — Bayesian TBR core (AR(1), priors, model, sampling
-  service, diagnostics), with the PyMC trace kept separate from the
-  serialisable result.
-- `geotestlab/experiment/` — experiment identity, stage fingerprints,
-  staleness, immutable design-freeze foundations and unified result summaries.
-- `geotestlab/power/` — the production selected-design power contract; the
-  separate evidence harness remains available for methodology work.
-
-Validation and Bayesian logic no longer live substantially in the application
-script; they have been extracted into `geotestlab/validation/` and
-`geotestlab/bayesian/`.
-
-The canonical product requirements live under `docs/product/`: `PRD.md`
-defines the target product, `power-analysis-and-test-sizing.md` defines the
-power and sizing contract, and `roadmap-and-traceability.md` reconciles
-current, partially implemented and planned work. User, methodology and
-architecture guides live under `docs/user/`, `docs/methodology/` and
-`docs/architecture/`.
-
-## Requirements
-
-- **Python 3.11 only** (3.12+ is not supported yet)
-
-## Quick start (runtime)
+Design, validate and measure geographic (geo) marketing tests — no coding required.
 
 ```bash
-# 1. Create a Python 3.11 virtual environment
-python3.11 -m venv .venv
-source .venv/bin/activate   # Linux/macOS
-
-# 2. Install runtime dependencies
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
-
-# 3. Run the app
-streamlit run geotestmatch.py
+streamlit run streamlit_app.py
 ```
 
-**Windows (PowerShell).** Do not create the environment with a bare relative
-`.venv` — on a shared or work-managed machine that silently lands on `C:` and
-mixes with system state. Create it explicitly on a non-system drive instead
-(adjust the drive letter if `D:` is unavailable on your machine):
+## What the app does
 
-```powershell
-# 1. Create a Python 3.11 virtual environment on a non-system drive
-py -3.11 -m venv D:\GeoTestLabDev\venvs\geotestlab
-D:\GeoTestLabDev\venvs\geotestlab\Scripts\Activate.ps1
+One page: an always-open **sidebar** for your data, regions and design file, and four
+**tabs** that follow a geo test from plan to read-out.
 
-# Keep the pip cache off C: too
-$env:PIP_CACHE_DIR = "D:\GeoTestLabDev\cache\pip"
+| Where | What you do |
+|---|---|
+| Sidebar → **1 · Data** | Upload the KPI export from Adobe Analytics (.xlsx), pick the KPI. Weekly vs daily is detected; tracking-outage dates are pre-selected for exclusion. |
+| Sidebar → **2 · Regions** | Match on **demographics** (market + geography level from the bundled population workbook) or on **KPI history** (the shape of each region's own KPI). |
+| Sidebar → **3 · Design file** | **Save** the whole design to a small `.json` file, or **load** one to restore it. |
+| **1 · Design groups** | Pick test regions; the app finds the best-matched controls (or pick both groups yourself, or build both from rules). Review balance, download region assignments. |
+| **2 · Validate design** | Before launch: can the controls predict the test regions on history? Prediction error, bias, a "noise band" from fake tests, and the smallest uplift the test could detect. |
+| **3 · Measure impact** | After the test: actual vs predicted over the test period, uplift and a p-value against fake tests — without Bayesian modelling. |
+| **4 · Bayesian TBR** | The same read-out with Bayesian time-based regression: uplift, 94% range, P(uplift > 0), MCMC diagnostics. |
+| **Help** | Workflow, KPI file format and glossary. |
 
-# 2. Install runtime dependencies
-python -m pip install --upgrade pip
-python -m pip install -r requirements.txt
+### Saving and reopening a design
 
-# 3. Run the app
-streamlit run geotestmatch.py
-```
+The design file stores the region universe, the exact test and control groups, and every
+setting on every tab (dates, test length, exclusions, Bayesian options). It never stores KPI
+data. To come back to a test: upload the KPI file (a newer export is fine), then load the
+design file — nothing has to be re-picked. If the KPI file differs from the one the design was
+saved with, the sidebar says so.
 
-## Quick start (development)
+### Try it with the sample
+
+`data/sample_kpi_uk_weekly.xlsx` is **synthetic** data in the Adobe export layout (UK local
+authorities, 104 weeks, KPIs "Sign-ups" and "Visits") with a planted **+8%** uplift in the
+Tyne Tees and Border ITV regions over the last 8 weeks (from 3 Nov 2025) and one fake
+tracking outage (12 Aug 2024). Choose *UK · ITV Regions*, test = Tyne Tees + Border, and
+the impact tab recovers ≈ +7%. Regenerate it with `python scripts/make_sample_kpi.py`.
+
+## Run locally
+
+Python 3.11 (3.12 also works for the app). Install the pinned dependencies from your
+organisation's package registry, then:
 
 ```bash
-# 1. Create a Python 3.11 virtual environment
-python3.11 -m venv .venv
-source .venv/bin/activate   # Linux/macOS
-
-# 2. Install all dependencies (runtime + test + lint tools)
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
-
-# 3. Verify
-ruff format --check .
-ruff check .
-pytest --cov=geotestlab --cov-report=term-missing --cov-fail-under=90 -q -m "not slow"
+python -m pip install -r requirements.txt
+streamlit run streamlit_app.py
 ```
 
-**Windows (PowerShell).** Same non-system-drive rule as above:
+On Windows without a C++ compiler, PyMC automatically samples with the Numba backend
+(the first Bayesian run spends ~30 s compiling, then runs in seconds).
 
-```powershell
-# 1. Create a Python 3.11 virtual environment on a non-system drive
-py -3.11 -m venv D:\GeoTestLabDev\venvs\geotestlab
-D:\GeoTestLabDev\venvs\geotestlab\Scripts\Activate.ps1
-$env:PIP_CACHE_DIR = "D:\GeoTestLabDev\cache\pip"
+Coding agents on Windows: follow `AGENTS.md` (put virtual environments and caches on a
+non-system drive where one exists).
 
-# 2. Install all dependencies (runtime + test + lint tools)
-python -m pip install --upgrade pip
-python -m pip install -r requirements-dev.txt
+## Deploy to Streamlit Community Cloud
 
-# 3. Verify
-ruff format --check .
-ruff check .
-pytest --cov=geotestlab --cov-report=term-missing --cov-fail-under=90 -q -m "not slow"
+See **[docs/deploy-streamlit-cloud.md](docs/deploy-streamlit-cloud.md)**. In short: private
+GitHub repository, main file `streamlit_app.py`, Python 3.11 under *Advanced settings*,
+keep the app **private** and invite viewers by email. `packages.txt` installs `g++` so PyMC
+compiles its sampler.
+
+## Code layout
+
+```
+streamlit_app.py            entry point (page config, tabs)
+.streamlit/config.toml      theme and server settings
+geotestlab/app/             the Streamlit app
+  sidebar.py                data / regions / design file / progress + shared AppContext
+  tab_design.py             1 · Design groups
+  tab_validate.py           2 · Validate design
+  tab_impact.py             3 · Measure impact
+  tab_bayesian.py           4 · Bayesian TBR
+  tab_help.py               Help
+  analysis_ui.py            shared result cards, charts and expanders for tabs 2–3
+  design_file.py            design JSON schema: build / parse / validate   (no Streamlit)
+  state.py                  session keys + design <-> session mapping       (no Streamlit)
+  matching_flow.py          matching run loop, universes, exports           (no Streamlit)
+  analysis_flow.py          KPI mapping, method runs, MDE curve, tables     (no Streamlit)
+  charts.py                 Plotly figures                                  (no Streamlit)
+  loaders.py                st.cache_data wrappers for workbook + uploads
+geotestlab/matching/        matching strategies and metrics                 (no Streamlit)
+geotestlab/validation/      counterfactual validation, placebo, confidence  (no Streamlit)
+geotestlab/bayesian/        Bayesian TBR (PyMC)                             (no Streamlit)
+geotestlab/data/            KPI ingestion, region mapping, period quality   (no Streamlit)
+data/                       population workbook (+ synthetic sample KPI file)
+geotestmatch.py             previous full-workflow app (legacy, see below)
 ```
 
-The app automatically loads the bundled workbook from:
-`data/Population Stats for Geo Tests - Master Sheet Only v2 (Standardised).xlsx`
+The analysis engine (`matching`, `validation`, `bayesian`, `data`) is unchanged from the
+previous app apart from Bayesian sampling now running chains sequentially on Windows and
+using Numba when no C++ compiler is present. The new app only orchestrates and displays it.
 
-The current deployment and data-handling boundary is deliberately local: the
-app has no central database or multi-user persistence. Review
-[release-readiness.md](docs/release-readiness.md) before deploying it with
-sensitive business data.
+### Legacy app
 
-## Workflow
+`geotestmatch.py` is the previous app (entry screen, power & test sizing, Meta media
+delivery, effect plausibility, design recommendation and frozen experiment records). It is
+kept, untouched, so nothing is lost and its tests keep passing. Run it with
+`streamlit run geotestmatch.py`. Those extra modules remain in `geotestlab/power`,
+`geotestlab/media`, `geotestlab/effect`, `geotestlab/recommendation` and
+`geotestlab/experiment` if any of them should be brought into the new app later.
 
-The app opens on a task-led entry screen with three choices: **Plan a new
-geo test**, **Analyse a completed geo test**, or **Open a saved experiment**.
+## Tests
 
-**Plan a new geo test** is a four-step guided journey:
+```bash
+python -m pip install -r requirements-dev.txt
+pytest tests/test_app_design_file.py tests/test_app_flows.py tests/test_streamlit_app.py -q
+pytest -q -m "not slow"          # whole suite, including the legacy app
+ruff check . && ruff format --check .
+```
 
-1. **Choose regions** — select test geographies and match control regions
-   using structural (demographic) similarity or KPI-pattern similarity.
-2. **Check design** — historical validation (regularised regression,
-   rolling-origin cross-validation) and statistical power (the production
-   power contract, candidate shares/durations, MDE and support status)
-   shown together as one step; their computations and statuses stay
-   separate internally.
-3. **Media and expected impact** — media delivery feasibility (Meta
-   platform-profile inputs and thresholds, with a preset/custom weekly-spend
-   editor rather than free text) and effect plausibility (effectiveness
-   evidence compared with the MDE inherited from Check design, or an
-   explicit "I do not have effectiveness evidence" path) shown together;
-   their statuses stay separate.
-4. **Review and approve** — compare upstream candidate designs under an
-   explicit objective, retain limiting factors, and freeze the approved design.
-
-**Analyse a completed geo test** covers Results (estimate observed uplift for
-a completed test), with an optional **Run advanced uncertainty analysis**
-action that runs Bayesian Time-Based Regression with MCMC diagnostics.
-
-Back/Next buttons and a step selector move through the Plan journey without
-losing state; a compact workflow-status summary (not a raw table) shows
-current/stale stage status and the next recommended action once past the
-entry screen.
-
-The target product model (see `docs/product/PRD.md`) keeps matching,
-counterfactual validation, power, media delivery, effect plausibility, impact
-and recommendation as separate questions. Selected-design production power,
-Meta delivery feasibility, effect plausibility, candidate-grid construction and
-typed upstream recommendation contracts, future-date power horizons and the
-complete approved-design freeze are implemented. The freeze captures executed
-stage evidence, immutable versions, approval metadata and explicit optional
-stage statuses; broader platform profiles, the evidence-quality policy and
-production persistence remain follow-on work.
-
-The local experiment-record export also carries package, dependency, repository,
-methodology and source-digest metadata, plus stakeholder and technical
-summaries. It can be loaded again from the experiment-record panel; raw source
-workbooks and analytical observations are never embedded and must be supplied
-again before recomputation.
+`tests/test_streamlit_app.py` drives the real app with Streamlit's AppTest (upload → match →
+validate → impact → Bayesian → save → reload in a new session).
 
 ## Dependency management
 
-Canonical lock platform: Linux, Python 3.11.
-
-`requirements.txt` and `requirements-dev.txt` are release and CI locks generated
-on Linux Python 3.11. Windows development is supported, but strict byte-for-byte
-Windows transitive dependency locking is not currently promised.
-
-Runtime dependencies are declared in `pyproject.toml` (loose version ranges) and pinned into lock files:
+Canonical lock platform: Linux, Python 3.11. `requirements.txt` and `requirements-dev.txt`
+are generated from `pyproject.toml`; do not edit them by hand:
 
 ```bash
-# Regenerate runtime lock file (Python 3.11 only)
 python -m piptools compile --extra=bayesian --strip-extras --annotation-style=line --no-emit-index-url --no-emit-options --no-emit-trusted-host --output-file=requirements.txt pyproject.toml
-
-# Regenerate dev lock file (Python 3.11 only)
 python -m piptools compile --extra=bayesian --extra=dev --strip-extras --annotation-style=line --no-emit-index-url --no-emit-options --no-emit-trusted-host --output-file=requirements-dev.txt pyproject.toml
 ```
 
-**Important**: Always regenerate lock files in a clean Linux Python 3.11 environment (matching CI). Do not edit `requirements.txt` or `requirements-dev.txt` by hand.
-
-## Lint and test
-
-```bash
-ruff format --check .
-ruff check .
-pytest --cov=geotestlab --cov-report=term-missing --cov-fail-under=90 -q -m "not slow"
-pytest tests/test_numerical_characterisation.py -q -m slow
-python scripts/compile_requirements.py --check
-```
-
-## Coding agents
-
-Coding agents (LLM assistants and MCP-driven tooling) working in this
-repository must follow the local-storage (D-drive) policy, the MCP tool-use
-policy, and the remaining repository rules defined in `AGENTS.md`.
-
-## Architecture
-
-The application entry point is `geotestmatch.py` (Streamlit). It calls into the
-`geotestlab/` packages for extracted domain behaviour; the app script keeps
-thin adapters (for example `run_validation_method` and the Bayesian run
-handler) and the UI. The extraction is behaviour-preserving and one package at
-a time:
-
-- `geotestlab/data/` — ingestion, data-quality contract, region mapping, period-quality reports. (Stages 1–2)
-- `geotestlab/matching/` — the pure matching core (Stage 4): no Streamlit imports, unit-tested directly.
-  - `models.py` — immutable typed objects (`MatchConfig`, `FeatureWeightConfig`, `MatchConstraints`, `MatchDiagnostics`, `MatchResult`) and shared column constants.
-  - `structural.py` — structural feature preparation (market-dataframe cleaning, weighted aggregation, median imputation).
-  - `metrics.py` — population-weighted profiles, SMD, Weighted Structural Distance, the vectorised scorer, and NN pre-processing.
-  - `kpi_pattern.py` — KPI-pattern feature preparation (index-to-100 pattern distance).
-  - `constraints.py` — guided 'Set Rules & Auto-Build Groups' search + conflict validation.
-  - `strategies.py` — Basic (Greedy Nearest Neighbor), Intermediate (Hill Climbing), Advanced (Stochastic Genetic Search).
-- `geotestlab/validation/` — typed counterfactual validation: frequency config, model matrix, regularised models, rolling-origin validation, placebo, Counterfactual Confidence and the `run_validation` service.
-- `geotestlab/bayesian/` — typed Bayesian TBR core: AR(1), priors, features, model construction, prediction, diagnostics and the `run_bayesian` service; the PyMC trace is kept separate from the serialisable `BayesianResult` summary.
-- `geotestlab/experiment/` — experiment identity (`EXP-YYYYMMDD-XXXX`), deterministic stage fingerprints, stage-scoped staleness, immutable frozen design versions, and a local experiment-record export with unified validation, power, delivery, effect and recommendation summaries (FR-16/FR-22).
-- `geotestlab/power/` — the production selected-design power contract for
-  support status, MDE and reproducible configuration. The separate
-  methodology evidence harness covers synthetic power cases, placebo/residual
-  methods and fit-method comparison evidence under ADR-000.
-
-The Streamlit app keeps `@st.cache_data` wrappers around the pure package functions (aggregation, metric caching, KPI workbook parsing, NN pre-processing) so caching behaviour is unchanged. Numerical characterisation goldens (`tests/test_numerical_characterisation.py`) guard that every extraction is behaviour-preserving.
+The app needs Streamlit ≥ 1.60 (keyed tabs, `persist_state`); the lock pins 1.60.0.
 
 ## Methodology caveat
 
-This is a specialised geo-testing tool for experienced practitioners.
-Understand the methodology before relying on results. Start with the
-[user guide](docs/user/getting-started.md),
-[power guide](docs/methodology/power-analysis.md) and
-[limitations](docs/methodology/limitations.md).
+A specialised tool for practitioners: understand the method before relying on results. See
+the [user guide](docs/user/getting-started.md), [power guide](docs/methodology/power-analysis.md)
+and [limitations](docs/methodology/limitations.md). Product requirements live in
+`docs/product/`.
 
 ## Licence and release posture
 
-No licence has been selected for this repository. Do not redistribute or make
-legal licensing claims until the owner/legal decision recorded in
+No licence has been selected. Do not redistribute until the owner/legal decision in
 [release-readiness.md](docs/release-readiness.md) is resolved.
-
-## Product documentation
-
-- [GeoTestLab Core Product Requirements Document](docs/product/PRD.md)
-- [Power Analysis and Test Sizing Specification](docs/product/power-analysis-and-test-sizing.md)
-- [PRD Traceability and Delivery Roadmap](docs/product/roadmap-and-traceability.md)
-- [User guides](docs/user/getting-started.md)
-- [Methodology guides](docs/methodology/power-analysis.md)
-- [Architecture overview](docs/architecture/overview.md)
-- [Release readiness and operating boundary](docs/release-readiness.md)

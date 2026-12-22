@@ -47,3 +47,15 @@ showWidgetBorder = true
 
 [client]
 showSidebarNavigation = false
+
+[global]
+# Widgets restored from a design file pass their stored value explicitly
+# (needed for range sliders); that duplication is intentional.
+disableWidgetStateDuplicationWarning = true
+
+[server]
+# KPI exports can be large (MB).
+maxUploadSize = 50
+
+[browser]
+gatherUsageStats = false
