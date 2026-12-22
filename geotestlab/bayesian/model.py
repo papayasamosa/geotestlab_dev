@@ -59,6 +59,25 @@ def build_bayesian_model(X_pre_scaled, y_pre_scaled, prior_sigmas, use_ar1_error
     return bmodel
 
 
+def _compile_kwargs() -> dict | None:
+    """Use PyTensor's Numba backend when no C++ compiler is available.
+
+    Without a compiler PyTensor falls back to pure-Python ops, which makes
+    sampling roughly 100x slower (an hour instead of seconds). Numba is a
+    project dependency, so it is a fast, compiler-free alternative. When a
+    compiler exists the default C backend is kept unchanged.
+    """
+    try:
+        import pytensor
+
+        if pytensor.config.cxx:
+            return None
+        import numba  # noqa: F401
+    except Exception:
+        return None
+    return {"mode": "NUMBA"}
+
+
 def sample_bayesian_model(
     bmodel,
     draws=2000,
@@ -67,17 +86,31 @@ def sample_bayesian_model(
     target_accept=0.95,
     random_seed=42,
 ):
-    """Sample the model with the production profile (seeded, no progress bar)."""
+    """Sample the model with the production profile (seeded, no progress bar).
+
+    On Windows, chains run one after another (``cores=1``): parallel chains use
+    ``spawn`` multiprocessing there, which hangs when sampling is started from a
+    Streamlit script. Each chain is seeded from ``random_seed`` either way, so
+    the draws do not depend on the number of cores.
+    """
+    import sys
+
     import pymc as pm
 
+    extra = {}
+    compile_kwargs = _compile_kwargs()
+    if compile_kwargs:
+        extra["compile_kwargs"] = compile_kwargs
     with bmodel:
         trace = pm.sample(
             draws=draws,
             tune=tune,
             chains=chains,
+            cores=1 if sys.platform == "win32" else None,
             target_accept=target_accept,
             progressbar=False,
             random_seed=random_seed,
+            **extra,
         )
     return trace
 

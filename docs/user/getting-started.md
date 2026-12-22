@@ -1,5 +1,12 @@
 # Getting started
 
+> **Current app:** `streamlit run streamlit_app.py` — sidebar (data, regions, design file)
+> plus four tabs: Design groups → Validate design → Measure impact → Bayesian TBR. Its own
+> Help tab explains the workflow and the KPI file format; deployment is covered in
+> [../deploy-streamlit-cloud.md](../deploy-streamlit-cloud.md). The guide below describes
+> the **legacy** full-workflow app (`geotestmatch.py`), which is kept for its power, media,
+> effect and recommendation modules.
+
 GeoTestLab is a Streamlit application for designing, validating, sizing and
 evaluating geographic experiments. It is intended for analysts who can review
 the assumptions behind a geo-test; it is not a black-box campaign optimiser.
