@@ -123,6 +123,23 @@ def test_only_non_default_weights_are_saved():
     assert design["matching"]["weights"] == {"Age 65+": 3.0}
 
 
+def test_saved_weights_are_the_ones_the_groups_were_built_with():
+    # Weights edited after matching (without re-running the search) must not be
+    # saved with the old groups, or reloading would score them differently.
+    session = _session()
+    session[K.WEIGHTS] = {"Age 65+": 5.0, "Income": 2.0}
+    design = collect_design(session)
+    assert design["matching"]["weights"] == {"Age 65+": 3.0}
+
+    restored: dict = {}
+    apply_design(restored, parse_design(design_to_json(design)))
+    assert restored[K.MATCH]["weights"] == {"Age 65+": 3.0}
+
+    # With no groups yet, the editor's weights are the design's settings.
+    session.pop(K.MATCH)
+    assert collect_design(session)["matching"]["weights"] == {"Age 65+": 5.0, "Income": 2.0}
+
+
 @pytest.mark.parametrize(
     "payload, message",
     [

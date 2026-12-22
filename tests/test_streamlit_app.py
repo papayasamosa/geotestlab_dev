@@ -131,12 +131,16 @@ def test_design_validate_impact_bayesian_flow(monkeypatch):
     _click(at, "bayes_run", ui.TAB_BAYES)
     bayes = at.session_state[K.BAYES]
     assert bayes["method"] == "matched" and 0 <= bayes["prob_pos"] <= 1
+    stale = "changed the settings since this run"
+    assert not any(stale in i.value for i in at.info)
 
     # Switching AR(1) on with a gap explains why and blocks the run instead of failing.
     at.session_state[K.B_AR1] = True
     _goto(at, ui.TAB_BAYES)
     assert at.button(key="bayes_run").disabled
     assert any("unbroken pre-test period" in w.value for w in at.warning)
+    # The previous posterior is still shown, flagged as from the old settings.
+    assert any(stale in i.value for i in at.info)
 
 
 def test_design_file_restores_everything_in_a_new_session():

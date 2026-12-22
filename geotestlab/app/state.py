@@ -159,7 +159,11 @@ def collect_design(
     kpi_meta = kpi_meta or {}
     match = state.get(K.MATCH) or {}
     use_post = bool(state.get(K.I_USE_POST, False))
-    weights = {f: float(w) for f, w in (state.get(K.WEIGHTS) or {}).items() if float(w) != 1.0}
+    # Save the weights the groups were actually built with, so reloading the
+    # design scores the same groups identically; unapplied edits in the weights
+    # editor only count when there are no groups yet.
+    source_weights = match.get("weights") if match else state.get(K.WEIGHTS)
+    weights = {f: float(w) for f, w in (source_weights or {}).items() if float(w) != 1.0}
     stamp = (now or datetime.now(UTC)).replace(microsecond=0).isoformat()
     return build_design(
         name=str(state.get(K.DESIGN_NAME) or ""),

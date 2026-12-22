@@ -143,6 +143,15 @@ def render(ctx: AppContext) -> None:
     elif has_gap:
         st.caption("AR(1) is off because the pre-test period has a gap (excluded dates).")
 
+    # Everything on this tab that changes the posterior; the impact run's own
+    # settings are covered because a new impact run clears these results.
+    sig = {
+        "method": run.key,
+        "controls": tuple(controls),
+        "ar1": bool(ar1),
+        "priors": bool(priors and structural_ok),
+        "profile": profile,
+    }
     if st.button(
         "Run Bayesian TBR",
         type="primary",
@@ -189,6 +198,7 @@ def render(ctx: AppContext) -> None:
             out["method"] = run.key
             out["warnings"] = list(result.warnings)
             out["profile"] = profile
+            out["sig"] = sig
             st.session_state[K.BAYES] = out
             st.session_state[K.BAYES_TRACE] = result.trace
             flash(st.session_state, "success", "Bayesian TBR complete.")
@@ -199,6 +209,12 @@ def render(ctx: AppContext) -> None:
         return
     st.divider()
     st.markdown(f"### Results — {METHOD_LABELS.get(bayes.get('method'), '')}")
+    if bayes.get("sig") != sig:
+        st.info(
+            "You've changed the settings since this run — these results are from the previous "
+            "settings. Run Bayesian TBR again to update.",
+            icon=":material/update:",
+        )
     for warning in bayes.get("warnings") or []:
         st.warning(warning)
     pct = bayes.get("uplift_pct")
