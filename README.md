@@ -13,9 +13,9 @@ One page: an always-open **sidebar** for your data, regions and design file, and
 
 | Where | What you do |
 |---|---|
-| Sidebar → **1 · Data** | Upload the KPI export from Adobe Analytics (.xlsx), pick the KPI. Weekly vs daily is detected; tracking-outage dates are pre-selected for exclusion. |
-| Sidebar → **2 · Regions** | Match on **demographics** (market + geography level from the bundled population workbook) or on **KPI history** (the shape of each region's own KPI). |
-| Sidebar → **3 · Design file** | **Save** the whole design to a small `.json` file, or **load** one to restore it. |
+| Sidebar → **Data** | Upload the KPI export from Adobe Analytics (.xlsx), pick the KPI. Weekly vs daily is detected; tracking-outage dates are pre-selected for exclusion. |
+| Sidebar → **Regions** | Match on **demographics** (market + geography level from the bundled population workbook) or on **KPI history** (the shape of each region's own KPI). |
+| Sidebar → **Design file** | **Save** the whole design to a small `.json` file, or **load** one to restore it. |
 | **1 · Design groups** | Pick test regions; the app finds the best-matched controls (or pick both groups yourself, or build both from rules). Review balance, download region assignments. |
 | **2 · Validate design** | Before launch: can the controls predict the test regions on history? Prediction error, bias, a "noise band" from fake tests, and the smallest uplift the test could detect. |
 | **3 · Measure impact** | After the test: actual vs predicted over the test period, uplift and a p-value against fake tests — without Bayesian modelling. |
@@ -67,7 +67,8 @@ compiles its sampler.
 streamlit_app.py            entry point (page config, tabs)
 .streamlit/config.toml      theme and server settings
 geotestlab/app/             the Streamlit app
-  sidebar.py                data / regions / design file / progress + shared AppContext
+  app.css                   cards, status bar, sidebar and spacing (colours are in config.toml)
+  sidebar.py                data / regions / design file, status bar + shared AppContext
   tab_design.py             1 · Design groups
   tab_validate.py           2 · Validate design
   tab_impact.py             3 · Measure impact
@@ -96,7 +97,8 @@ using Numba when no C++ compiler is present. The new app only orchestrates and d
 
 `geotestmatch.py` is the previous app (entry screen, power & test sizing, Meta media
 delivery, effect plausibility, design recommendation and frozen experiment records). It is
-kept, untouched, so nothing is lost and its tests keep passing. Run it with
+kept, its code untouched (it only picks up the new colours), so nothing is lost and its tests
+keep passing. Run it with
 `streamlit run geotestmatch.py`. Those extra modules remain in `geotestlab/power`,
 `geotestlab/media`, `geotestlab/effect`, `geotestlab/recommendation` and
 `geotestlab/experiment` if any of them should be brought into the new app later.

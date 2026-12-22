@@ -20,6 +20,7 @@ def render(ctx: AppContext) -> None:
         "Validate the design before launch",
         "Checks, on history, whether your control regions predict the test regions well — and "
         "how big an effect a test of your planned length could detect.",
+        step="Step 2 of 4",
     )
     frame = aui.prerequisites(ctx, "validate")
     if frame is None or not aui.coverage_ok(ctx, frame):
@@ -32,8 +33,7 @@ def render(ctx: AppContext) -> None:
         st.error("At least 10 dates of KPI history are needed to validate a design.")
         return
 
-    with st.container(border=True):
-        st.markdown("**Settings**")
+    with ui.card("validate_settings", "Settings"):
         ui.ensure_range(K.V_HISTORY, dates, (dates[0], dates[-1]))
         history = st.select_slider(
             "Historical period to check against",
@@ -141,7 +141,6 @@ def render(ctx: AppContext) -> None:
     stored = st.session_state.get(K.VALIDATION)
     if not stored:
         return
-    st.divider()
     st.markdown("### Results")
     if stored["sig"] != sig:
         st.info(
@@ -153,18 +152,17 @@ def render(ctx: AppContext) -> None:
     if not any(r.ok for r in runs):
         return
     aui.validation_cards(runs)
-    st.markdown("#### How well the controls track the test regions")
-    st.caption("Fitted on the historical period. The closer the lines, the better the prediction.")
-    aui.fit_section(runs, stored["metric"], "validate", K.V_CHART)
-    with st.expander(
-        "What size of effect could this design detect?", expanded=True, icon=":material/target:"
+    with ui.card(
+        "validate_fit",
+        "How well the controls track the test regions",
+        "Fitted on the historical period. The closer the lines, the better the prediction.",
     ):
+        aui.fit_section(runs, stored["metric"], "validate", K.V_CHART)
+    with ui.card("validate_mde", "What size of effect could this design detect?"):
         aui.detectability(runs, ctx.freq_config.period_label_singular, stored["window"], "validate")
     aui.detail_expanders(runs, stored["frequency"], include_impact=False, key="validate")
     with st.expander("How to read these results", icon=":material/school:"):
         st.markdown(aui.VALIDATION_GUIDE)
-    c1, c2 = st.columns([1, 3])
-    with c1:
+    with st.container(horizontal=True, gap="small"):
         aui.download_results(runs, False, "geotest_validation.xlsx", "validate")
-    with c2:
         ui.next_button("Next: measure impact (after the test)", ui.TAB_IMPACT, "validate_next")

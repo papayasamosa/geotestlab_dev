@@ -1,0 +1,111 @@
+/* GeoTestLab app styles, after the Ancestry dashboard standard.
+   Colours, fonts and radii live in .streamlit/config.toml; this file only holds what native
+   theming can't do: white cards, the step tabs, the status bar and spacing.
+   Cards and page parts are found by their widget key (st.container(key="card_...") gives
+   the class st-key-card_...), so they don't depend on Streamlit's generated class names. */
+
+:root {
+  --gtl-ink: #262626;
+  --gtl-body: #333333;
+  --gtl-muted: #666666;
+  --gtl-line: #E1DFD3;
+  --gtl-forest: #328800;
+  --gtl-green-ink: #2D7A00;
+  --gtl-leaf: #94BF13;
+  --gtl-surface: #FFFFFF;
+  --gtl-champagne: #EBE9DD;
+  --gtl-shadow: 0 1px 2px rgba(38, 38, 38, .05);
+}
+
+/* ---------- Page ---------- */
+[data-testid="stApp"], [data-testid="stMain"] { background: #F4F5ED; }
+[data-testid="stHeader"] { background: transparent; height: 2.5rem; min-height: 2.5rem; }
+[data-testid="stMainBlockContainer"] { max-width: 1400px; padding: 1.5rem 2rem 3rem; }
+
+/* Page heading: which step, the title (serif, as on the standard's pages), one-line lead */
+.st-key-page_head { gap: .375rem; padding-top: .5rem; }
+.st-key-page_head [data-testid="stCaptionContainer"] p { font-size: .875rem; font-weight: 700; }
+.st-key-page_head h2 { font-family: "Source Serif", Georgia, serif; line-height: 1.2; letter-spacing: -.01em; padding: 0 0 1rem; }
+.st-key-page_head [data-testid="stMarkdownContainer"] p { max-width: 62rem; color: var(--gtl-body); }
+[data-testid="stMain"] h3 { padding: .75rem 0 .75rem; }
+[data-testid="stMain"] h4 { padding: 0 0 .5rem; }
+/* A caption straight after a card heading belongs to it */
+[data-testid="stMain"] [data-testid="stElementContainer"]:has(h4) + [data-testid="stElementContainer"] [data-testid="stCaptionContainer"] { margin-top: -.625rem; }
+/* A heading with a status beside it: line them up */
+.st-key-groups_head { padding-top: .75rem; }
+.st-key-groups_head h3 { padding: 0; line-height: 1.5rem; }
+.st-key-groups_head [data-testid="stHeaderActionElements"] { display: none; }
+.st-key-groups_head [data-testid="stMarkdownContainer"], .st-key-groups_head p { margin: 0; line-height: 1.5rem; }
+/* Captions: the standard's accessible grey, not a faded one */
+[data-testid="stCaptionContainer"] { opacity: 1; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { color: var(--gtl-muted); }
+
+/* ---------- Status bar: what is loaded and how far the test has got ---------- */
+.gtl-status { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); background: var(--gtl-surface); border: 1px solid var(--gtl-line); border-radius: 12px; box-shadow: var(--gtl-shadow); overflow: hidden; }
+.gtl-status > div { padding: .625rem 1rem .6875rem; border-left: 1px solid var(--gtl-line); min-width: 0; }
+.gtl-status > div:first-child { border-left: 0; }
+.gtl-status .k { display: flex; align-items: center; gap: .4rem; font-size: .8125rem; line-height: 1.3; font-weight: 600; color: var(--gtl-muted); }
+.gtl-status .dot { flex: none; width: .5rem; height: .5rem; border-radius: 50%; border: 1.5px solid #A9A79E; }
+.gtl-status .done .dot { background: var(--gtl-forest); border-color: var(--gtl-forest); }
+.gtl-status .v { font-size: .9375rem; line-height: 1.35; font-weight: 700; color: var(--gtl-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gtl-status .todo .v { font-weight: 400; color: var(--gtl-muted); }
+
+/* ---------- Chosen items in a list: quiet green tint, dark text ---------- */
+[data-baseweb="tag"] { max-width: 100%; }
+[data-baseweb="tag"] > span[title] { max-width: none; }
+[data-testid="stMain"] [data-baseweb="tag"] { background: #EEF5E0; color: var(--gtl-ink); border: 1px solid #CFE0A6; }
+[data-testid="stMain"] [data-baseweb="tag"] span, [data-testid="stMain"] [data-baseweb="tag"] svg { color: var(--gtl-ink); }
+[data-testid="stSidebar"] [data-baseweb="tag"] { background: #5B594D; color: #FFFFFF; }
+
+/* ---------- Step tabs ---------- */
+[data-testid="stTabs"] [role="tablist"] { gap: .25rem; }
+[data-testid="stTabs"] [role="tab"] { padding: .625rem .75rem; }
+[data-testid="stTabs"] [role="tab"] p { font-size: .9375rem; font-weight: 600; color: var(--gtl-muted); }
+[data-testid="stTabs"] [role="tab"]:hover p { color: var(--gtl-ink); }
+[data-testid="stTabs"] [role="tab"][aria-selected="true"] p { font-weight: 700; color: var(--gtl-ink); }
+
+/* ---------- Cards and key numbers ---------- */
+[class*="st-key-card_"] { background: var(--gtl-surface); border: 1px solid var(--gtl-line) !important; border-radius: 12px !important; box-shadow: var(--gtl-shadow); padding: 1.125rem 1.25rem 1.25rem !important; }
+[class*="st-key-card_"] h4 { font-size: 1rem; color: var(--gtl-ink); }
+[data-testid="stMetric"] { background: transparent; }
+[data-testid="stMetricLabel"] p { font-size: .875rem; font-weight: 600; color: var(--gtl-muted); }
+[data-testid="stMetricValue"] { letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+/* A bordered metric is a key-number card of its own */
+[class*="st-key-kpis_"] { align-items: stretch; }
+[class*="st-key-kpis_"] > [data-testid="stElementContainer"] { height: auto; align-self: stretch; }
+[class*="st-key-kpis_"] [data-testid="stMetric"] { height: 100%; }
+[class*="st-key-kpis_"] [data-testid="stMetric"] { background: var(--gtl-surface); border: 1px solid var(--gtl-line); border-radius: 12px; box-shadow: var(--gtl-shadow); padding: .875rem 1.125rem 1rem; }
+[class*="st-key-kpis_"] [data-testid="stMetric"] > div { border: 0; padding: 0; }
+
+/* Folded-away detail: quiet white rows */
+[data-testid="stMain"] [data-testid="stExpander"] details { background: var(--gtl-surface); border-color: var(--gtl-line); border-radius: 12px; }
+[data-testid="stMain"] [data-testid="stExpander"] summary p { font-weight: 600; }
+
+/* Messages: a coloured edge, as the standard's info boxes */
+[data-testid="stAlertContainer"] { border-radius: 10px; border-left: 4px solid currentColor; padding: .625rem 1rem; }
+[data-testid="stSidebar"] [data-testid="stAlertContainer"] { padding: .5rem .75rem; }
+[data-testid="stSidebar"] [data-testid="stAlertContainer"] p { font-size: .8125rem; line-height: 1.4; }
+
+/* ---------- Sidebar ---------- */
+[data-testid="stSidebarHeader"] { height: 2.25rem; min-height: 2.25rem; margin: 0; padding-top: .5rem; padding-bottom: 0; }
+[data-testid="stSidebarUserContent"] { padding: 0 1.125rem 1.5rem; }
+[data-testid="stSidebar"] h3 { font-size: .9375rem; line-height: 1.3; font-weight: 700; padding: .125rem 0 .875rem; color: #FFFFFF; }
+[data-testid="stSidebar"] hr { margin: .125rem 0; border-color: rgba(255, 255, 255, .14); }
+[data-testid="stSidebar"] [data-testid="stWidgetLabel"] p { font-size: .875rem; color: #DEDDD6; }
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p { font-size: .8125rem; line-height: 1.4; color: #C4C3BB; }
+.gtl-brand { display: flex; align-items: center; gap: .75rem; }
+.gtl-brand .tile { flex: none; display: flex; align-items: center; justify-content: center; width: 2.125rem; height: 2.125rem; border-radius: 9px; background: var(--gtl-leaf) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23FFFFFF' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 21s-7-6.2-7-11.5a7 7 0 0 1 14 0C19 14.8 12 21 12 21z'/%3E%3Ccircle cx='12' cy='9.5' r='2.5'/%3E%3C/svg%3E") no-repeat center / 1.375rem; }
+.gtl-brand .name { font-size: 1.125rem; line-height: 1.2; font-weight: 700; color: #FFFFFF; }
+.gtl-brand .sub { font-size: .8125rem; line-height: 1.35; color: #BDBDB8; }
+/* The one main action in the sidebar */
+[data-testid="stSidebar"] button[kind="primary"] { background: var(--gtl-forest); border-color: var(--gtl-forest); color: #FFFFFF; }
+[data-testid="stSidebar"] button[kind="primary"]:hover { background: #276B00; border-color: #276B00; color: #FFFFFF; }
+
+/* ---------- Keyboard focus ---------- */
+button:focus-visible, [role="tab"]:focus-visible, summary:focus-visible { outline: 3px solid #D37730 !important; outline-offset: 2px; }
+
+@media (max-width: 1000px) {
+  .gtl-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gtl-status > div { border-top: 1px solid var(--gtl-line); }
+  [data-testid="stMainBlockContainer"] { padding-left: 1rem; padding-right: 1rem; }
+}

@@ -1,11 +1,11 @@
 :root {
-  --border: #CED7CE;
-  --card: #E8ECE6;
-  --primary: #5B8C7D;
-  --primary-hover: #4A7B6C;
-  --primary-soft: #E8ECE6;
-  --primary-tint: #E3E8E1;
-  --muted: #5B6B62;
+  --border: #E1DFD3;
+  --card: #FFFFFF;
+  --primary: #2D7A00;
+  --primary-hover: #205503;
+  --primary-soft: #EEF5E0;
+  --primary-tint: #E3EECB;
+  --muted: #666666;
   --success: #10B981;
   --warning: #F59E0B;
   --error: #EF4444;
@@ -116,7 +116,7 @@ textarea:focus-visible,
 [role="radio"]:focus-visible,
 [role="checkbox"]:focus-visible,
 [tabindex]:focus-visible {
-  outline: 3px solid #5B8C7D !important;
+  outline: 3px solid #D37730 !important;
   outline-offset: 2px;
 }
 

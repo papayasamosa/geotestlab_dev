@@ -44,6 +44,7 @@ def render(ctx: AppContext) -> None:
         "Bayesian time-based regression",
         "A probabilistic read-out of the test measured in step 3: the likely size of the uplift, "
         "a 94% range, and the chance the effect is positive.",
+        step="Step 4 of 4",
     )
     impact = st.session_state.get(K.IMPACT)
     if not ctx.match_ok:
@@ -67,8 +68,7 @@ def render(ctx: AppContext) -> None:
         f"pre-test {ui.fmt_range(settings.pre_start, settings.pre_end)}"
     )
 
-    with st.container(border=True):
-        st.markdown("**Settings**")
+    with ui.card("bayes_settings", "Settings"):
         options = [r.key for r in ok_runs]
         ui.ensure_choice(K.B_METHOD, options, "matched")
         method = st.segmented_control(
@@ -207,8 +207,7 @@ def render(ctx: AppContext) -> None:
     bayes = st.session_state.get(K.BAYES)
     if not bayes:
         return
-    st.divider()
-    st.markdown(f"### Results — {METHOD_LABELS.get(bayes.get('method'), '')}")
+    st.markdown(f"### Results: {METHOD_LABELS.get(bayes.get('method'), '').lower()}")
     if bayes.get("sig") != sig:
         st.info(
             "You've changed the settings since this run — these results are from the previous "
@@ -218,25 +217,44 @@ def render(ctx: AppContext) -> None:
     for warning in bayes.get("warnings") or []:
         st.warning(warning)
     pct = bayes.get("uplift_pct")
-    c1, c2, c3 = st.columns(3)
-    c1.metric(
+    has_pct = pct is not None and np.isfinite(pct)
+    total = ui.fmt_num(bayes["mean_uplift"], signed=True)
+    row = ui.kpi_row("bayes")
+    row.metric(
         "Estimated uplift",
-        ui.fmt_num(bayes["mean_uplift"], signed=True),
-        delta=ui.fmt_pct(pct, signed=True) if pct is not None and np.isfinite(pct) else None,
+        ui.fmt_pct(pct, signed=True) if has_pct else total,
+        delta=f"{total} in total" if has_pct else None,
+        delta_color="off",
+        delta_arrow="off",
+        height="stretch",
         border=True,
         help="Posterior mean of actual minus counterfactual over the test period.",
     )
-    c2.metric(
+    row.metric(
         "Chance the effect is positive",
         f"{bayes['prob_pos']:.0%}",
         border=True,
+        height="stretch",
         help="Posterior probability that the uplift is above zero.",
     )
-    c3.metric(
+    low, high = bayes["uplift_pi_lower"], bayes["uplift_pi_upper"]
+    total_range = f"{ui.fmt_num(low, signed=True)} to {ui.fmt_num(high, signed=True)}"
+    # Same denominator as the headline uplift_pct: the mean predictive total
+    # (uplift = actual - predictive total per draw), not the fitted-mean sum,
+    # which differs when AR(1) carries a residual into the test period.
+    expected = float(np.sum(bayes["y_test_actual"])) - float(bayes["mean_uplift"])
+    range_pct = has_pct and expected > 0
+    row.metric(
         "94% range",
-        f"{ui.fmt_num(bayes['uplift_pi_lower'], signed=True)} to "
-        f"{ui.fmt_num(bayes['uplift_pi_upper'], signed=True)}",
+        f"{ui.fmt_pct(100 * low / expected, signed=True)} to "
+        f"{ui.fmt_pct(100 * high / expected, signed=True)}"
+        if range_pct
+        else total_range,
+        delta=f"{total_range} in total" if range_pct else None,
+        delta_color="off",
+        delta_arrow="off",
         border=True,
+        height="stretch",
         help="94% predictive interval for the total uplift, including normal noise.",
     )
     p = bayes["prob_pos"]
@@ -247,7 +265,15 @@ def render(ctx: AppContext) -> None:
             f"{'positive' if p >= 0.95 else 'negative'} effect.]"
         )
     elif p >= 0.80 or p <= 0.20:
-        st.markdown(":orange[:material/warning: Suggestive, but not conclusive.]")
+        st.markdown(
+            f":orange[:material/warning: Directionally {'up' if p >= 0.80 else 'down'}, "
+            "but not conclusive.]"
+        )
+    elif bayes["mean_uplift"] > 0:
+        st.markdown(
+            ":gray[:material/remove: Directionally up, but not significant: "
+            "the effect could plausibly be zero.]"
+        )
     else:
         st.markdown(":gray[:material/remove: Inconclusive — the effect could plausibly be zero.]")
     st.caption(
@@ -255,15 +281,16 @@ def render(ctx: AppContext) -> None:
         f"· error {bayes['smape']:.1f}%"
     )
 
-    trace = st.session_state.get(K.BAYES_TRACE)
-    if trace is not None:
-        render_mcmc_diagnostics(bayes, trace, ess_min_threshold=ESS_MIN)
-    st.markdown("#### Actual vs counterfactual")
-    st.plotly_chart(
+    fit_card = ui.card(
+        "bayes_fit",
+        "Actual against counterfactual",
+        "The dashed line is what the model expects with no campaign.",
+    )
+    fit_card.plotly_chart(
         charts.bayes_fit_chart(bayes, bayes["selected_metric"]), theme=None, key="bayes_fit_chart"
     )
-    st.caption(
-        "Shaded orange: the plausible range of the KPI had there been no campaign. Actuals well "
+    fit_card.caption(
+        "Shaded grey: the plausible range of the KPI had there been no campaign. Actuals well "
         "above the band in the test period point to a real uplift."
         + (
             f" Noise streakiness ρ ≈ {bayes['rho_mean']:.2f} was allowed for."
@@ -271,8 +298,13 @@ def render(ctx: AppContext) -> None:
             else ""
         )
     )
-    st.markdown("#### Distribution of the uplift")
-    st.plotly_chart(
+    draws_card = ui.card(
+        "bayes_draws",
+        "How sure is the uplift?",
+        "Each bar counts the model's estimates of the total uplift. The further the bars sit "
+        "from zero, the stronger the evidence.",
+    )
+    draws_card.plotly_chart(
         charts.posterior_chart(
             bayes["uplift_samples"],
             bayes["mean_uplift"],
@@ -282,6 +314,9 @@ def render(ctx: AppContext) -> None:
         theme=None,
         key="bayes_posterior_chart",
     )
+    trace = st.session_state.get(K.BAYES_TRACE)
+    if trace is not None:
+        render_mcmc_diagnostics(bayes, trace, ess_min_threshold=ESS_MIN, plain=True)
     with st.expander("Coefficient priors and posteriors", icon=":material/functions:"):
         st.caption(f"Prior style: {bayes['prior_style']}")
         st.dataframe(bayes["structural_prior_df"], hide_index=True, width="stretch")
