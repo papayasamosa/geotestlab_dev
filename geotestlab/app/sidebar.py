@@ -1,9 +1,10 @@
-"""Sidebar (data, regions, design file, progress) and the shared AppContext."""
+"""Sidebar (data, regions, design file), the status bar and the shared AppContext."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import date
+from html import escape
 
 import pandas as pd
 import streamlit as st
@@ -20,7 +21,6 @@ from geotestlab.app.matching_flow import (
     GroupMetrics,
     MatchingError,
     Universe,
-    balance_rating,
     evaluate_groups,
 )
 from geotestlab.app.state import (
@@ -44,6 +44,12 @@ from geotestlab.validation import get_frequency_config
 
 BASIS_LABELS = {"demographics": "Demographics", "kpi_history": "KPI history"}
 FREQ_LABELS = {"weekly": "Weekly", "daily": "Daily"}
+BRAND = """
+<div class="gtl-brand">
+  <span class="tile"></span>
+  <span><div class="name">GeoTestLab</div><div class="sub">Design, validate and measure geo tests</div></span>
+</div>
+"""
 
 
 @dataclass
@@ -202,7 +208,7 @@ def _on_design_upload() -> None:
 # ---------------------------------------------------------------------------
 def _kpi_section(ctx: AppContext) -> None:
     state = st.session_state
-    st.subheader("1 · Data", anchor=False)
+    st.subheader("Data", anchor=False)
     uploaded = st.file_uploader(
         "KPI file (Adobe Analytics export, .xlsx)",
         type=["xlsx"],
@@ -240,8 +246,9 @@ def _kpi_section(ctx: AppContext) -> None:
     id_cols = cols["id_columns"]
     if len(id_cols) > 2:
         candidates = id_cols[1:]
+        columns_box = st.expander("File columns", icon=":material/view_column:")
         ui.ensure_choice(K.KPI_METRIC_COL, candidates, cols["metric_column"] or candidates[-1])
-        metric_col = st.selectbox(
+        metric_col = columns_box.selectbox(
             "Metric-name column",
             candidates,
             key=K.KPI_METRIC_COL,
@@ -250,7 +257,7 @@ def _kpi_section(ctx: AppContext) -> None:
         )
         region_options = [c for c in candidates if c != metric_col]
         ui.ensure_choice(K.KPI_REGION_COL, region_options, region_options[0])
-        region_col = st.selectbox(
+        region_col = columns_box.selectbox(
             "Region column",
             region_options,
             key=K.KPI_REGION_COL,
@@ -323,7 +330,7 @@ def _kpi_section(ctx: AppContext) -> None:
     # Excluded dates: tracking outages are pre-selected; a design's choice wins.
     all_dates = ctx.kpi.dates(ctx.metric)
     ctx.flags = period_flags(ctx.kpi.long_df, ctx.metric)
-    reasons = {f.date: f.reason for f in ctx.flags}
+    reasons = list(dict.fromkeys(f.reason for f in ctx.flags))
     signature = f"{sha}|{ctx.metric}"
     if state.get(K.EXCLUDED_FOR) == EXCLUDED_FROM_DESIGN:
         ui.ensure_multi(K.EXCLUDED, all_dates)
@@ -344,6 +351,11 @@ def _kpi_section(ctx: AppContext) -> None:
     with st.expander("Data checks", expanded=attention, icon=":material/fact_check:"):
         for warning in quality.warnings:
             st.warning(warning)
+            if "duplicate" in warning:
+                st.caption(
+                    "Rows like these are added together, which is right when the file lists "
+                    "smaller areas than the region column you chose."
+                )
         if quality.missing_dates:
             st.caption(
                 f"{len(quality.missing_dates)} expected date(s) are missing from the file, e.g. "
@@ -353,15 +365,14 @@ def _kpi_section(ctx: AppContext) -> None:
             "Leave these dates out of every analysis",
             all_dates,
             key=K.EXCLUDED,
-            format_func=lambda d: (
-                f"{ui.fmt_date(d)} — {reasons[d]}" if d in reasons else ui.fmt_date(d)
-            ),
+            format_func=ui.fmt_date,
             on_change=_on_data_change,
             persist_state="page",
             help="Dates that look like tracking outages are pre-selected. Add any others with known data problems.",
         )
         st.caption(
-            f"{len(ctx.flags)} date(s) flagged as possible tracking problems."
+            f"{len(ctx.flags)} date(s) flagged as possible tracking problems: "
+            f"{'; '.join(reasons[:3])}."
             if ctx.flags
             else "No tracking outages detected."
         )
@@ -384,7 +395,7 @@ def _kpi_section(ctx: AppContext) -> None:
 
 
 def _regions_section(ctx: AppContext) -> None:
-    st.subheader("2 · Regions", anchor=False)
+    st.subheader("Regions", anchor=False)
     ui.ensure_choice(K.BASIS, list(BASIS_LABELS), "demographics")
     ctx.basis = st.radio(
         "Match regions on",
@@ -511,7 +522,7 @@ def _mapping_note(ctx: AppContext) -> None:
 
 def _design_section(ctx: AppContext) -> None:
     state = st.session_state
-    st.subheader("3 · Design file", anchor=False)
+    st.subheader("Design file", anchor=False)
     st.file_uploader(
         "Load a saved design (.json)",
         type=["json"],
@@ -557,54 +568,54 @@ def _design_section(ctx: AppContext) -> None:
     )
 
 
-def _progress_section(ctx: AppContext) -> None:
+def _status_items(ctx: AppContext) -> list[tuple[str, str, bool]]:
+    """(label, value, done) for each step of the test, from the current session."""
     state = st.session_state
-    st.subheader("Progress", anchor=False)
-    done, todo = ":green[:material/check_circle:]", ":gray[:material/radio_button_unchecked:]"
-    lines = []
-    lines.append(f"{done} Data: {ctx.kpi.name}" if ctx.kpi else f"{todo} Data: no KPI file yet")
+    items = [("Data", str(ctx.metric) if ctx.kpi else "No KPI file yet", bool(ctx.kpi))]
     if ctx.match_ok:
         m = ctx.match
-        rating = (
-            balance_rating(ctx.match_metrics().mean_abs_smd) if ctx.match_metrics() else "unknown"
-        )
-        lines.append(
-            f"{done} Groups: {len(m['test_regions'])} test · {len(m['control_regions'])} control "
-            f"({ui.BALANCE[rating][0].lower()})"
+        items.append(
+            ("Groups", f"{len(m['test_regions'])} test · {len(m['control_regions'])} control", True)
         )
     else:
-        lines.append(f"{todo} Groups: not chosen")
+        items.append(("Groups", "Not chosen", False))
     validation = state.get(K.VALIDATION)
     if validation:
         first = next((r for r in validation["runs"] if r.ok), None)
-        label = (
-            ui.rating_parts(first.result.get("counterfactual_reliability"))[0]
-            if first
-            else "no result"
-        )
-        lines.append(f"{done} Validated: {label.lower()}")
+        rating = first.result.get("counterfactual_reliability") if first else None
+        items.append(("Validation", ui.rating_parts(rating)[0] if first else "No result", True))
     else:
-        lines.append(f"{todo} Validation: not run")
+        items.append(("Validation", "Not run", False))
     impact = state.get(K.IMPACT)
     if impact:
         first = next((r for r in impact["runs"] if r.ok), None)
         uplift = ui.fmt_pct(first.result.get("uplift_pct"), signed=True) if first else "—"
-        lines.append(f"{done} Impact: {uplift} (your controls)")
+        items.append(("Impact", f"{uplift} (your controls)", True))
     else:
-        lines.append(f"{todo} Impact: not measured")
+        items.append(("Impact", "Not measured", False))
     bayes = state.get(K.BAYES)
     if bayes:
-        lines.append(f"{done} Bayesian: P(uplift > 0) = {bayes['prob_pos']:.0%}")
+        items.append(("Bayesian TBR", f"{bayes['prob_pos']:.0%} chance of uplift", True))
     else:
-        lines.append(f"{todo} Bayesian TBR: not run")
-    st.markdown("  \n".join(lines))
+        items.append(("Bayesian TBR", "Not run", False))
+    return items
+
+
+def render_status_bar(ctx: AppContext) -> None:
+    """One bar over the tabs: what is loaded and how far the test has got."""
+    cells = "".join(
+        f'<div class="{"done" if done else "todo"}" title="{escape(value)}">'
+        f'<div class="k"><span class="dot"></span>{escape(label)}</div>'
+        f'<div class="v">{escape(value)}</div></div>'
+        for label, value, done in _status_items(ctx)
+    )
+    st.html(f'<div class="gtl-status">{cells}</div>')
 
 
 def render_sidebar() -> AppContext:
     ctx = AppContext()
     with st.sidebar:
-        st.markdown("### :material/travel_explore: GeoTestLab")
-        st.caption("Design, validate and measure geo tests.")
+        st.html(BRAND)
         _kpi_section(ctx)
         st.divider()
         _regions_section(ctx)
@@ -621,6 +632,4 @@ def render_sidebar() -> AppContext:
     with st.sidebar:
         st.divider()
         _design_section(ctx)
-        st.divider()
-        _progress_section(ctx)
     return ctx

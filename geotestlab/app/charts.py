@@ -13,20 +13,24 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 
-# Categorical slots (fixed order) and chart chrome.
-BLUE = "#257de0"
-ORANGE = "#f47230"
-AQUA = "#00b894"
-INK = "#191919"
+# The Ancestry dashboard standard's chart colours: green is the main series, charcoal the
+# comparison, grey is context; groups take green, teal, orange in that fixed order.
+GREEN = "#9CBE3C"
+TEAL = "#00749E"
+ORANGE = "#F78E1E"
+CHARCOAL = "#4A4A4A"
+CONTEXT = "#C9C6BA"
+GOOD, FAIR, POOR = "#328800", "#C08A1C", "#BE3030"  # signals: always with a word beside them
+INK = "#262626"
 INK_2 = "#666666"
-GRID = "#e7e7e7"
-AXIS = "#c2c2c2"
-SURFACE = "#ffffff"
-SHADE = "rgba(25, 25, 25, 0.05)"
-SHADE_LIGHT = "rgba(25, 25, 25, 0.025)"
+GRID = "#ECEAE1"
+AXIS = "#BDBAB0"
+SURFACE = "#FFFFFF"
+SHADE = "rgba(56, 54, 45, 0.07)"
+SHADE_LIGHT = "rgba(56, 54, 45, 0.035)"
 
-METHOD_COLORS = {"matched": BLUE, "data_optimised": ORANGE, "data_optimised_excl": AQUA}
-FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
+METHOD_COLORS = {"matched": GREEN, "data_optimised": TEAL, "data_optimised_excl": ORANGE}
+FONT = '"Source Sans", "Source Sans 3", "Segoe UI", sans-serif'
 
 
 def _rgba(hex_colour: str, alpha: float) -> str:
@@ -36,15 +40,15 @@ def _rgba(hex_colour: str, alpha: float) -> str:
 
 
 def _style(
-    fig: go.Figure, *, height: int = 380, y_title=None, x_title=None, left: int = 76
+    fig: go.Figure, *, height: int = 380, y_title=None, x_title=None, left: int = 76, top: int = 44
 ) -> go.Figure:
     # Explicit margins: Plotly's automargin isn't reliable inside st.plotly_chart,
     # and tick labels / axis titles get clipped without room reserved for them.
     fig.update_layout(
         height=height,
-        margin=dict(l=left, r=24, t=48, b=64 if x_title else 40),
+        margin=dict(l=left, r=24, t=top, b=60 if x_title else 36),
         font=dict(family=FONT, size=13, color=INK_2),
-        # Transparent: the chart sits directly on the app's (near-white) theme background.
+        # Transparent: the chart sits in a white card.
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         legend=dict(
@@ -64,7 +68,7 @@ def _style(
         linecolor=AXIS,
         ticks="outside",
         tickcolor=AXIS,
-        title=x_title,
+        title=dict(text=x_title, font=dict(size=13, color=INK_2)),
         zeroline=False,
         automargin=True,
     )
@@ -74,7 +78,7 @@ def _style(
         gridwidth=1,
         showline=False,
         zeroline=False,
-        title=y_title,
+        title=dict(text=y_title, font=dict(size=13, color=INK_2)),
         automargin=True,
     )
     return fig
@@ -119,7 +123,7 @@ def fit_chart(frame: pd.DataFrame, y_title: str, indexed: bool = False) -> go.Fi
             y=data["Actual"],
             name="Actual (test regions)",
             mode="lines",
-            line=dict(color=BLUE, width=2),
+            line=dict(color=GREEN, width=2.5),
             hovertemplate="%{y:,.0f}<extra>Actual</extra>",
         )
     )
@@ -129,7 +133,7 @@ def fit_chart(frame: pd.DataFrame, y_title: str, indexed: bool = False) -> go.Fi
             y=data["Counterfactual"],
             name="Predicted from controls",
             mode="lines",
-            line=dict(color=ORANGE, width=2, dash="dash"),
+            line=dict(color=CHARCOAL, width=2, dash="dash"),
             hovertemplate="%{y:,.0f}<extra>Predicted</extra>",
         )
     )
@@ -177,7 +181,7 @@ def bayes_fit_chart(bayes: Mapping, y_title: str) -> go.Figure:
             mode="lines",
             line=dict(width=0),
             fill="tonexty",
-            fillcolor=_rgba(ORANGE, 0.12),
+            fillcolor=_rgba(CHARCOAL, 0.09),
             name="94% interval, fitted mean",
             hoverinfo="skip",
         )
@@ -199,7 +203,7 @@ def bayes_fit_chart(bayes: Mapping, y_title: str) -> go.Figure:
             mode="lines",
             line=dict(width=0),
             fill="tonexty",
-            fillcolor=_rgba(ORANGE, 0.22),
+            fillcolor=_rgba(CHARCOAL, 0.17),
             name="94% range if no test",
             hoverinfo="skip",
         )
@@ -210,7 +214,7 @@ def bayes_fit_chart(bayes: Mapping, y_title: str) -> go.Figure:
             y=actual,
             name="Actual (test regions)",
             mode="lines",
-            line=dict(color=BLUE, width=2),
+            line=dict(color=GREEN, width=2.5),
             hovertemplate="%{y:,.0f}<extra>Actual</extra>",
         )
     )
@@ -220,7 +224,7 @@ def bayes_fit_chart(bayes: Mapping, y_title: str) -> go.Figure:
             y=pred,
             name="Counterfactual (mean)",
             mode="lines",
-            line=dict(color=ORANGE, width=2, dash="dash"),
+            line=dict(color=CHARCOAL, width=2, dash="dash"),
             hovertemplate="%{y:,.0f}<extra>Counterfactual</extra>",
         )
     )
@@ -240,13 +244,16 @@ def bayes_fit_chart(bayes: Mapping, y_title: str) -> go.Figure:
 def balance_chart(table: pd.DataFrame, good: float, high: float) -> go.Figure:
     """Absolute standardised mean difference per feature (lower = better balanced)."""
     data = table.dropna(subset=["Abs SMD"]).sort_values("Abs SMD")
+    colours = [GOOD if v < good else FAIR if v < high else POOR for v in data["Abs SMD"]]
+    words = ["good" if v < good else "moderate" if v < high else "poor" for v in data["Abs SMD"]]
     fig = go.Figure(
         go.Scatter(
             x=data["Abs SMD"],
             y=data["Feature"],
             mode="markers",
-            marker=dict(color=BLUE, size=9, line=dict(color=SURFACE, width=2)),
-            hovertemplate="%{y}: %{x:.3f}<extra></extra>",
+            marker=dict(color=colours, size=11, line=dict(color=SURFACE, width=2)),
+            customdata=words,
+            hovertemplate="%{y}: %{x:.3f} (%{customdata})<extra></extra>",
             showlegend=False,
         )
     )
@@ -263,6 +270,7 @@ def balance_chart(table: pd.DataFrame, good: float, high: float) -> go.Figure:
     fig = _style(
         fig,
         height=height,
+        top=26,
         x_title="Absolute standardised mean difference",
         left=int(min(300, 7 * longest + 24)),
     )
@@ -278,8 +286,8 @@ def size_curve_chart(curve: Sequence[Mapping], best_n: int | None) -> go.Figure:
             x=data["controls"],
             y=data["weighted_structural_distance"],
             mode="lines+markers",
-            line=dict(color=BLUE, width=2),
-            marker=dict(size=8, color=BLUE),
+            line=dict(color=GREEN, width=2.5),
+            marker=dict(size=8, color=GREEN),
             hovertemplate="%{x} controls: %{y:.3f}<extra></extra>",
             showlegend=False,
         )
@@ -293,7 +301,11 @@ def size_curve_chart(curve: Sequence[Mapping], best_n: int | None) -> go.Figure:
             annotation_font=dict(color=INK_2, size=11),
         )
     fig = _style(
-        fig, height=300, x_title="Number of control regions", y_title="Weighted structural distance"
+        fig,
+        height=300,
+        top=26,
+        x_title="Number of control regions",
+        y_title="Weighted structural distance",
     )
     fig.update_yaxes(tickformat=".2f")
     return fig
@@ -310,7 +322,7 @@ def power_chart(
                 y=curve[column],
                 name=labels.get(key, key),
                 mode="lines",
-                line=dict(color=METHOD_COLORS.get(key, BLUE), width=2),
+                line=dict(color=METHOD_COLORS.get(key, GREEN), width=2.5),
                 hovertemplate="%{x:.1f}% effect: %{y:.0%} chance<extra>"
                 + labels.get(key, key)
                 + "</extra>",
@@ -336,7 +348,7 @@ def placebo_chart(placebo_pcts: Sequence[float], observed_pct: float | None) -> 
     fig = go.Figure(
         go.Histogram(
             x=values,
-            marker=dict(color=_rgba(BLUE, 0.85), line=dict(color=SURFACE, width=2)),
+            marker=dict(color=CONTEXT, line=dict(color=SURFACE, width=2)),
             nbinsx=min(30, max(8, len(values) // 2)),
             name="Fake tests (no campaign)",
             hovertemplate="%{x}: %{y} window(s)<extra></extra>",
@@ -345,14 +357,18 @@ def placebo_chart(placebo_pcts: Sequence[float], observed_pct: float | None) -> 
     if observed_pct is not None and np.isfinite(observed_pct):
         fig.add_vline(
             x=observed_pct,
-            line=dict(color=INK, width=2),
-            annotation_text=f"Your test: {observed_pct:+.1f}%",
+            line=dict(color=GOOD, width=3),
+            annotation_text=f"<b>Your test: {observed_pct:+.1f}%</b>",
             annotation_position="top",
             annotation_font=dict(color=INK, size=12),
         )
     fig.add_vline(x=0, line=dict(color=AXIS, width=1))
     fig = _style(
-        fig, height=300, x_title="Uplift % measured in a window with no campaign", y_title="Windows"
+        fig,
+        height=300,
+        top=30,
+        x_title="Uplift measured in a window with no campaign (%)",
+        y_title="Fake tests",
     )
     fig.update_layout(showlegend=False, bargap=0.05)
     return fig
@@ -363,7 +379,7 @@ def posterior_chart(samples: Sequence[float], mean: float, lower: float, upper: 
         go.Histogram(
             x=list(samples),
             nbinsx=50,
-            marker=dict(color=_rgba(BLUE, 0.85), line=dict(color=SURFACE, width=1)),
+            marker=dict(color=GREEN, line=dict(color=SURFACE, width=1)),
             hovertemplate="%{x:,.0f}: %{y} draws<extra></extra>",
             showlegend=False,
         )
@@ -374,7 +390,7 @@ def posterior_chart(samples: Sequence[float], mean: float, lower: float, upper: 
         fillcolor=SHADE,
         line_width=0,
         layer="below",
-        annotation_text="94% interval",
+        annotation_text="94% range",
         annotation_position="top left",
         annotation_font=dict(color=INK_2, size=11),
     )
@@ -382,15 +398,16 @@ def posterior_chart(samples: Sequence[float], mean: float, lower: float, upper: 
     fig.add_vline(
         x=mean,
         line=dict(color=INK, width=2),
-        annotation_text=f"Mean {mean:,.0f}",
-        annotation_position="top right",
+        annotation_text=f"<b>Average {mean:+,.0f}</b>",
+        annotation_position="top",
         annotation_font=dict(color=INK, size=12),
     )
     fig = _style(
         fig,
         height=300,
-        x_title="Incremental uplift over the test period",
-        y_title="Posterior draws",
+        top=30,
+        x_title="Extra KPI over the test period",
+        y_title="Model estimates",
     )
     fig.update_layout(bargap=0.02)
     return fig

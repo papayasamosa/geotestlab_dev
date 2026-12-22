@@ -115,7 +115,7 @@ def run_messages(runs: Sequence[MethodRun]) -> None:
 # Cards
 # ---------------------------------------------------------------------------
 def _card_header(run: MethodRun) -> None:
-    st.markdown(f"**{run.label}**", help=METHOD_HELP[run.key])
+    st.markdown(f"#### {run.label}", help=METHOD_HELP[run.key])
     ui.rating_badge(run.result.get("counterfactual_reliability"))
     st.caption(run.result.get("reliability_drivers") or "")
 
@@ -129,7 +129,7 @@ def validation_cards(runs: Sequence[MethodRun]) -> None:
     cols = st.columns(max(len(ok), 1))
     for col, run in zip(cols, ok):
         res = run.result
-        with col, st.container(border=True):
+        with col, ui.card(f"validation_{run.key}"):
             _card_header(run)
             a, b = st.columns(2)
             a.metric(
@@ -191,12 +191,20 @@ def impact_verdict(res: dict) -> tuple[str, str, str]:
         return (
             "orange",
             ":material/warning:",
-            f"Borderline — weak evidence of a real {direction} ({p_phrase}).",
+            (
+                f"Directionally up, with weak evidence that it's real ({p_phrase})."
+                if pct > 0
+                else f"Borderline — weak evidence of a real {direction} ({p_phrase})."
+            ),
         )
     return (
         "gray",
         ":material/remove:",
-        f"Within normal variation — can't be told apart from noise ({p_phrase}).",
+        (
+            f"Directionally up, but not significant: within normal variation ({p_phrase})."
+            if pct > 0
+            else f"Within normal variation — can't be told apart from noise ({p_phrase})."
+        ),
     )
 
 
@@ -205,16 +213,19 @@ def impact_cards(runs: Sequence[MethodRun]) -> None:
     cols = st.columns(max(len(ok), 1))
     for col, run in zip(cols, ok):
         res = run.result
-        with col, st.container(border=True):
+        with col, ui.card(f"impact_{run.key}"):
             _card_header(run)
             a, b = st.columns(2)
             a.metric(
                 "Measured uplift",
-                ui.fmt_num(res.get("uplift"), signed=True),
-                delta=ui.fmt_pct(res.get("uplift_pct"), signed=True)
-                if number(res.get("uplift_pct")) is not None
+                ui.fmt_pct(res.get("uplift_pct"), signed=True),
+                delta=f"{ui.fmt_num(res.get('uplift'), signed=True)} in total"
+                if number(res.get("uplift")) is not None
                 else None,
-                help="Actual minus predicted KPI, summed over the test period (and as % of predicted).",
+                delta_color="off",  # colour is kept for the verdict below
+                delta_arrow="off",
+                help="Actual minus predicted KPI over the test period, as a % of predicted, with "
+                "the total underneath.",
             )
             b.metric(
                 "p-value vs fake tests",
@@ -244,8 +255,7 @@ def fit_section(
         return
     options = [r.key for r in ok]
     ui.ensure_choice(chart_key, options, options[0])
-    top_l, top_r = st.columns([3, 1], vertical_alignment="bottom")
-    with top_l:
+    with st.container(horizontal=True, vertical_alignment="bottom", gap="medium"):
         chosen = st.segmented_control(
             "Show model",
             options,
@@ -254,9 +264,15 @@ def fit_section(
             required=True,
             persist_state="page",
         )
-    indexed = False
-    if indexed_key:
-        with top_r:
+        view = st.segmented_control(
+            "Show as",
+            ["Chart", "Table"],
+            default="Chart",
+            key=f"{key}_fit_view",
+            required=True,
+        )
+        indexed = False
+        if indexed_key:
             indexed = st.toggle(
                 "Index to 100",
                 key=indexed_key,
@@ -265,6 +281,21 @@ def fit_section(
             )
     run = next(r for r in ok if r.key == chosen)
     frame = series_frame(run.result)
+    if view == "Table":
+        st.dataframe(
+            frame,
+            hide_index=True,
+            width="stretch",
+            height=380,
+            column_config={
+                "Date": st.column_config.DateColumn(format="D MMM YYYY"),
+                **{
+                    c: st.column_config.NumberColumn(format="localized")
+                    for c in ("Actual", "Counterfactual", "Difference")
+                },
+            },
+        )
+        return frame
     st.plotly_chart(
         charts.fit_chart(frame, metric, indexed=indexed), theme=None, key=f"{key}_fit_{chosen}"
     )

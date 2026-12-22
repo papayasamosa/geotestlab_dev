@@ -9,6 +9,8 @@ validate, measure impact, Bayesian TBR). See ``geotestlab/app/__init__.py``.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import streamlit as st
 
 st.set_page_config(
@@ -26,26 +28,13 @@ from geotestlab.app import (  # noqa: E402
     tab_validate,
     ui,
 )
-from geotestlab.app.sidebar import render_sidebar  # noqa: E402
+from geotestlab.app.sidebar import render_sidebar, render_status_bar  # noqa: E402
 from geotestlab.app.state import K  # noqa: E402
 
-st.markdown(
-    """
-<style>
-.block-container { padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1320px; }
-[data-testid="stSidebarUserContent"] { padding-top: 1.2rem; }
-[data-testid="stSidebarUserContent"] h3 { font-size: 1rem; margin-top: 0.2rem; }
-[data-testid="stMain"] h2 { font-size: 1.85rem; }
-[data-testid="stMetricValue"] { font-size: 1.6rem; }
-[data-testid="stMetricLabel"] p { font-size: 0.85rem; }
-.stTabs [data-baseweb="tab-list"] { gap: 0.25rem; }
-.stTabs [data-baseweb="tab"] { font-weight: 600; }
-</style>
-""",
-    unsafe_allow_html=True,
-)
+st.html(Path(__file__).parent / "geotestlab" / "app" / "app.css")
 
 ctx = render_sidebar()
+render_status_bar(ctx)
 ui.show_flash()
 
 RENDERERS = {

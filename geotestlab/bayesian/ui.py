@@ -6,6 +6,8 @@ and bootstrap cleanup).
 
 from __future__ import annotations
 
+import re
+
 import numpy as np
 import pandas as pd
 import streamlit as st
@@ -13,7 +15,9 @@ import streamlit as st
 from geotestlab.bayesian.diagnostics import summarize_mcmc_diagnostics
 
 
-def render_mcmc_diagnostics(bayes: dict, trace, *, ess_min_threshold: int) -> None:
+def render_mcmc_diagnostics(
+    bayes: dict, trace, *, ess_min_threshold: int, plain: bool = False
+) -> None:
     """Render MCMC diagnostics from a posterior trace.
 
     Called only when ``trace`` is present — the caller guards rendering when the
@@ -22,6 +26,9 @@ def render_mcmc_diagnostics(bayes: dict, trace, *, ess_min_threshold: int) -> No
 
     ``ess_min_threshold`` is supplied by the caller (the app's ``CONFIG``) so
     this module stays free of app-level config.
+
+    ``plain`` shows words without emoji and folds the summary away when every
+    check passes (used by ``streamlit_app.py``).
     """
     import arviz as az
 
@@ -43,7 +50,15 @@ def render_mcmc_diagnostics(bayes: dict, trace, *, ess_min_threshold: int) -> No
         ess_min_threshold=ess_min_threshold,
     )
 
-    with st.expander("MCMC Diagnostics", expanded=True):
+    passed, warned, status = "✅ Pass", "⚠️ Warning", diag["status"]
+    title, expanded = "MCMC Diagnostics", True
+    if plain:
+        status = re.sub(r"^[^A-Za-z]+", "", status)
+        passed, warned = "Pass", "Check"
+        all_ok = all(diag[k] for k in ("rhat_ok", "ess_ok", "mcse_ok", "divergence_ok"))
+        title = f"Model health checks: {'all passed' if all_ok else 'needs a look'}"
+        expanded = not all_ok
+    with st.expander(title, expanded=expanded):
         st.markdown("**Diagnostic summary**")
         if _mcmc_n_chains is not None:
             st.caption(
@@ -53,7 +68,7 @@ def render_mcmc_diagnostics(bayes: dict, trace, *, ess_min_threshold: int) -> No
         col1, col2, col3, col4, col5 = st.columns(5)
         col1.metric(
             "Chain convergence",
-            f"{'✅ Pass' if diag['rhat_ok'] else '⚠️ Warning'}",
+            passed if diag["rhat_ok"] else warned,
             help=(
                 f"R-hat measures whether the sampling chains converged on the same distribution. "
                 f"Values close to 1.0 mean convergence. Above 1.01 suggests the chains disagreed — "
@@ -62,7 +77,7 @@ def render_mcmc_diagnostics(bayes: dict, trace, *, ess_min_threshold: int) -> No
         )
         col2.metric(
             "Effective sample size",
-            f"{'✅ Pass' if diag['ess_ok'] else '⚠️ Warning'}",
+            passed if diag["ess_ok"] else warned,
             help=(
                 f"ESS estimates how many independent samples your chains are equivalent to, "
                 f"after accounting for autocorrelation. Higher is better. Low ESS means the "
@@ -72,7 +87,7 @@ def render_mcmc_diagnostics(bayes: dict, trace, *, ess_min_threshold: int) -> No
         )
         col3.metric(
             "Sampling error",
-            f"{'✅ Pass' if diag['mcse_ok'] else '⚠️ Warning'}",
+            passed if diag["mcse_ok"] else warned,
             help=(
                 f"MCSE (Monte Carlo Standard Error) measures numerical noise in the posterior mean "
                 f"estimates relative to the posterior SD. Below 10% means the sampling error is "
@@ -90,12 +105,12 @@ def render_mcmc_diagnostics(bayes: dict, trace, *, ess_min_threshold: int) -> No
             _divergence_help += f" ({diag['divergence_rate']:.1%} of draws)."
         col4.metric(
             "Divergences",
-            f"{'✅ Pass' if diag['divergence_ok'] else '⚠️ Warning'}",
+            passed if diag["divergence_ok"] else warned,
             help=_divergence_help,
         )
         col5.metric(
             "Overall status",
-            diag["status"],
+            status,
             help=(
                 "All four diagnostics must pass for an overall Good status. "
                 "A warning on any one of them means you should interpret results cautiously — "

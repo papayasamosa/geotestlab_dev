@@ -11,8 +11,8 @@ WORKFLOW = """
 
 | Step | Where | What you do |
 |---|---|---|
-| Load data | Sidebar → **1 · Data** | Upload the KPI export from Adobe Analytics and pick the KPI. |
-| Choose regions | Sidebar → **2 · Regions** | Match on **demographics** (market + geography level from the built-in population workbook) or on **KPI history**. |
+| Load data | Sidebar → **Data** | Upload the KPI export from Adobe Analytics and pick the KPI. |
+| Choose regions | Sidebar → **Regions** | Match on **demographics** (market + geography level from the built-in population workbook) or on **KPI history**. |
 | 1 · Design groups | Tab 1 | Pick test regions; the app finds the best-matched controls. Check the balance, then **save the design file**. |
 | 2 · Validate design | Tab 2 | Before launch: can the controls predict the test regions? What effect size could the test detect? |
 | 3 · Measure impact | Tab 3 | After the test: actual vs predicted uplift, compared with fake tests on history. |
@@ -21,7 +21,7 @@ WORKFLOW = """
 ### Coming back to a design
 
 1. Upload the KPI file (a newer export with the test period in it is fine).
-2. Sidebar → **3 · Design file** → load the `.json` you saved.
+2. Sidebar → **Design file** → load the `.json` you saved.
 
 Your regions, groups, dates and every setting are restored — no re-picking. The design file
 holds names, dates and settings only, never KPI data, so it is safe to share with colleagues.
@@ -69,8 +69,8 @@ regions, and the app maps them up to the geography level you chose. The sidebar'
 
 def render(_ctx) -> None:
     ui.page_header("How to use GeoTestLab", "A quick guide to the workflow, files and terms.")
-    left, right = st.columns(2, gap="large")
-    with left:
+    left, right = st.columns(2, gap="medium")
+    with left, ui.card("help_workflow"):
         st.markdown(WORKFLOW)
-    with right:
+    with right, ui.card("help_formats"):
         st.markdown(FORMATS)

@@ -28,6 +28,7 @@ def render(ctx: AppContext) -> None:
         "Measure the impact of a completed test",
         "Compares what actually happened in the test regions with what your controls predict "
         "would have happened without the campaign.",
+        step="Step 3 of 4",
     )
     frame = aui.prerequisites(ctx, "impact")
     if frame is None or not aui.coverage_ok(ctx, frame):
@@ -42,8 +43,7 @@ def render(ctx: AppContext) -> None:
     default_pre, default_test = _defaults(dates)
 
     problems = []
-    with st.container(border=True):
-        st.markdown("**Test periods**")
+    with ui.card("impact_settings", "Test periods"):
         ui.ensure_range(K.I_PRE, dates, default_pre)
         pre = st.select_slider(
             "Pre-test period — history the model learns from",
@@ -188,7 +188,6 @@ def render(ctx: AppContext) -> None:
     stored = st.session_state.get(K.IMPACT)
     if not stored:
         return
-    st.divider()
     st.markdown("### Results")
     if stored["sig"] != sig:
         st.info(
@@ -200,16 +199,21 @@ def render(ctx: AppContext) -> None:
     if not any(r.ok for r in runs):
         return
     aui.impact_cards(runs)
-    st.markdown("#### Actual vs predicted")
-    aui.fit_section(runs, stored["metric"], "impact", K.I_CHART, K.I_INDEXED)
+    with ui.card(
+        "impact_fit",
+        "Actual against predicted",
+        "The gap between the lines in the shaded test period is the measured effect.",
+    ):
+        aui.fit_section(runs, stored["metric"], "impact", K.I_CHART, K.I_INDEXED)
     chosen = next((r for r in runs if r.ok and r.key == st.session_state.get(K.I_CHART)), None)
     chosen = chosen or next(r for r in runs if r.ok)
-    st.markdown("#### Is it bigger than normal variation?")
-    st.caption(
-        "Each bar counts fake tests — windows before the campaign, measured the same way. "
-        "An uplift far outside the bars is unlikely to be chance."
+    placebo_card = ui.card(
+        "impact_placebo",
+        "Is it bigger than normal variation?",
+        "Each bar counts fake tests: windows before the campaign, measured the same way. "
+        "An uplift far outside the bars is unlikely to be chance.",
     )
-    st.plotly_chart(
+    placebo_card.plotly_chart(
         charts.placebo_chart(
             list(
                 chosen.result.get("placebo_uplift_pcts")
@@ -224,8 +228,6 @@ def render(ctx: AppContext) -> None:
     aui.detail_expanders(runs, stored["frequency"], include_impact=True, key="impact")
     with st.expander("How to read these results", icon=":material/school:"):
         st.markdown(aui.IMPACT_GUIDE)
-    c1, c2 = st.columns([1, 3])
-    with c1:
+    with st.container(horizontal=True, gap="small"):
         aui.download_results(runs, True, "geotest_impact.xlsx", "impact")
-    with c2:
         ui.next_button("Next: Bayesian TBR (uncertainty range)", ui.TAB_BAYES, "impact_next")

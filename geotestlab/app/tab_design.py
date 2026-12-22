@@ -283,9 +283,10 @@ def _inputs(ctx: AppContext) -> tuple[str, dict, dict]:
     )
     st.caption(f"Percentages show each region's share of total {size}.")
     picks: dict = {}
-    left, right = st.columns(2, gap="medium")
-    with left, st.container(border=True):
-        st.markdown("**Test group** — gets the campaign")
+    left, right = st.columns(2)
+    with left, st.container(border=True, height="stretch", key="card_test_group"):
+        st.markdown("#### Test group")
+        st.caption("Gets the campaign.")
         if setup in ("pick_test", "pick_both"):
             picks["test"] = _region_picker(
                 "Test regions", K.TEST, regions, fmt, placeholder="Choose test regions"
@@ -315,8 +316,9 @@ def _inputs(ctx: AppContext) -> tuple[str, dict, dict]:
                 placeholder="None",
                 help="These can still be used as controls.",
             )
-    with right, st.container(border=True):
-        st.markdown("**Control group** — no campaign, predicts what would have happened")
+    with right, st.container(border=True, height="stretch", key="card_control_group"):
+        st.markdown("#### Control group")
+        st.caption("No campaign. Shows what would have happened without it.")
         if setup == "pick_test":
             options = [r for r in regions if r not in set(picks["test"])]
             picks["exclude"] = _region_picker(
@@ -385,8 +387,7 @@ def _proportion_features(universe) -> set[str]:
 def _results(ctx: AppContext) -> None:
     match, universe = ctx.match, ctx.universe
     metrics = ctx.match_metrics()
-    st.divider()
-    with st.container(horizontal=True, vertical_alignment="center", gap="medium"):
+    with st.container(horizontal=True, vertical_alignment="center", gap="small", key="groups_head"):
         st.markdown("### Your groups", width="content")
         ui.balance_badge(balance_rating(metrics.mean_abs_smd) if metrics else "unknown")
     if match.get("source") == "file":
@@ -413,31 +414,35 @@ def _results(ctx: AppContext) -> None:
         return
 
     size = universe.size_label
-    c1, c2, c3, c4, c5 = st.columns(5)
-    c1.metric("Test regions", len(match["test_regions"]), border=True)
-    c2.metric("Control regions", len(match["control_regions"]), border=True)
-    c3.metric(
+    row = ui.kpi_row("groups")
+    row.metric("Test regions", len(match["test_regions"]), border=True, height="stretch")
+    row.metric("Control regions", len(match["control_regions"]), border=True, height="stretch")
+    row.metric(
         "Test share",
         ui.fmt_pct(metrics.test_share),
         border=True,
+        height="stretch",
         help=f"Share of total {size} in the test regions.",
     )
-    c4.metric(
+    row.metric(
         "Control share",
         ui.fmt_pct(metrics.control_share),
         border=True,
+        height="stretch",
         help=f"Share of total {size} in the control regions.",
     )
-    c5.metric(
+    row.metric(
         "Balance (|SMD|)",
         f"{metrics.mean_abs_smd:.3f}",
         border=True,
+        height="stretch",
         help=f"Average absolute standardised mean difference across features. Below {SMD_GOOD} is "
         f"good, {SMD_GOOD}–{SMD_HIGH} moderate, {SMD_HIGH}+ poor.",
     )
 
     ui.ensure_choice(K.MATCH_VIEW, VIEWS, "Groups")
-    view = st.segmented_control(
+    detail = ui.card("match_detail")
+    view = detail.segmented_control(
         "View",
         VIEWS,
         key=K.MATCH_VIEW,
@@ -445,6 +450,14 @@ def _results(ctx: AppContext) -> None:
         label_visibility="collapsed",
         persist_state="page",
     )
+    with detail:
+        _match_detail(ctx, metrics, view, size)
+
+    _downloads(ctx, universe, match)
+
+
+def _match_detail(ctx: AppContext, metrics, view: str, size: str) -> None:
+    match, universe = ctx.match, ctx.universe
     shares = universe.share_map()
     if view == "Groups":
         left, right = st.columns(2)
@@ -453,7 +466,7 @@ def _results(ctx: AppContext) -> None:
             (right, "Control", match["control_regions"]),
         ):
             with col:
-                st.markdown(f"**{title} regions**")
+                st.markdown(f"#### {title} regions")
                 st.dataframe(
                     pd.DataFrame(
                         {
@@ -468,6 +481,8 @@ def _results(ctx: AppContext) -> None:
                     },
                 )
     elif view == "Balance":
+        st.markdown("#### How alike the two groups are")
+        st.caption("One dot per feature. The closer to zero, the more alike test and control are.")
         table = metrics.balance_table()
         table["Feature"] = table["Feature"].map(feature_label)
         st.plotly_chart(
@@ -497,6 +512,7 @@ def _results(ctx: AppContext) -> None:
     else:
         if match.get("size_curve"):
             best = len(match["control_regions"])
+            st.markdown("#### Balance by number of controls")
             st.plotly_chart(
                 charts.size_curve_chart(match["size_curve"], best),
                 theme=None,
@@ -513,13 +529,15 @@ def _results(ctx: AppContext) -> None:
             help="The objective the search minimises (uses your feature weights). Lower is better.",
         )
 
+
+def _downloads(ctx: AppContext, universe, match: dict) -> None:
     design = collect_design(st.session_state, ctx.kpi_meta(), ctx.match_summary())
     market_raw = loaders.market_sheet(ctx.market) if ctx.basis == "demographics" else None
     table = assignments_table(
         universe, match["test_regions"], match["control_regions"], ctx.market, market_raw
     )
-    d1, d2, d3 = st.columns([1.2, 1.2, 2])
-    d1.download_button(
+    row = st.container(horizontal=True, gap="small")
+    row.download_button(
         "Save design file",
         data=design_to_json(design),
         file_name=design_filename(st.session_state.get(K.DESIGN_NAME) or ""),
@@ -527,21 +545,19 @@ def _results(ctx: AppContext) -> None:
         on_click="ignore",
         type="primary",
         icon=":material/download:",
-        width="stretch",
         key="design_save_main",
     )
-    d2.download_button(
+    row.download_button(
         "Region assignments (.xlsx)",
         data=assignments_xlsx(table),
         file_name=f"geo_assignments_{(ctx.market or 'kpi').replace(' ', '_')}.xlsx",
         mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         on_click="ignore",
         icon=":material/table_view:",
-        width="stretch",
         key="design_assign_xlsx",
         help="Every Adobe region with its Test / Control flag — for setting up the media plan.",
     )
-    with d3:
+    with row:
         ui.next_button("Next: validate this design", ui.TAB_VALIDATE, "design_next")
 
 
@@ -550,6 +566,7 @@ def render(ctx: AppContext) -> None:
         "Design your test and control groups",
         "Pick the regions that will get the campaign. The app finds control regions that look "
         "like them, so the controls can show what would have happened without the campaign.",
+        step="Step 1 of 4",
     )
     if ctx.universe is None:
         if ctx.basis == "kpi_history" and ctx.kpi is None:

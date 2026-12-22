@@ -1,61 +1,98 @@
-# Scandinavian palette adapted from:
-# EvobyteDigitalBiology/st-styled
-# src/st_yled/themes/scandinavian/config.toml
-# MIT licence
+# Ancestry theme, after the Ancestry dashboard standard: Charcoal-brown sidebar, Louche
+# page, white cards and inputs, Forest green for actions, and the standard's chart colours.
+# Layout details that native theming has no option for are in geotestlab/app/app.css.
+# (It replaced the earlier Scandinavian theme, which was adapted from st-styled / st_yled
+# presets; st-styled is NOT a dependency of this project.)
 
 [theme]
 base = "light"
-primaryColor = "#5B8C7D"
-backgroundColor = "#F7F7F2"
-secondaryBackgroundColor = "#E8ECE6"
-textColor = "#1E2421"
-linkColor = "#4A7B6C"
-codeBackgroundColor = "#E3E8E1"
-font = "sans-serif"
-headingFont = "sans-serif"
-codeFont = "monospace"
-baseFontSize = 16
-baseFontWeight = 400
-codeFontSize = "14px"
-codeFontWeight = 500
-baseRadius = "6px"
+primaryColor = "#2D7A00"
+# White, because Streamlit draws tables, menus and input fields in this colour. The page
+# itself is Louche (#F4F5ED), set in app.css.
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F4F5ED"
+textColor = "#262626"
+linkColor = "#2D7A00"
+codeBackgroundColor = "#EBE9DD"
+borderColor = "#D9D6C9"
+dataframeBorderColor = "#E1DFD3"
+dataframeHeaderBackgroundColor = "#F4F5ED"
+baseRadius = "8px"
 buttonRadius = "8px"
-borderColor = "#CED7CE"
-dataframeBorderColor = "#C8D1C8"
-dataframeHeaderBackgroundColor = "#D8E0D7"
 showWidgetBorder = true
 showSidebarBorder = false
-
-[theme.sidebar]
-primaryColor = "#5B8C7D"
-backgroundColor = "#EEF2EC"
-secondaryBackgroundColor = "#E1E8E1"
-textColor = "#222925"
-linkColor = "#467565"
-codeBackgroundColor = "#DCE4DC"
 font = "sans-serif"
 headingFont = "sans-serif"
 codeFont = "monospace"
-codeFontSize = "13px"
-codeFontWeight = 500
-baseRadius = "6px"
-buttonRadius = "8px"
-borderColor = "#C8D2C8"
-dataframeBorderColor = "#C2CCC2"
-dataframeHeaderBackgroundColor = "#D2DCD2"
+headingFontSizes = ["1.75rem", "1.625rem", "1.125rem", "1rem", "0.9375rem", "0.875rem"]
+headingFontWeights = [700, 600, 700, 700, 700, 700]
+metricValueFontSize = "1.75rem"
+metricValueFontWeight = 700
+# Status colours: always shown with an icon and words, never on their own.
+greenColor = "#328800"
+greenBackgroundColor = "#EEF5E0"
+greenTextColor = "#2D7A00"
+redColor = "#BE3030"
+redBackgroundColor = "#F9E7E7"
+redTextColor = "#BE3030"
+orangeColor = "#9A6E12"
+orangeBackgroundColor = "#F7EFDC"
+orangeTextColor = "#7A5A0E"
+yellowColor = "#9A6E12"
+yellowBackgroundColor = "#F7EFDC"
+yellowTextColor = "#7A5A0E"
+blueColor = "#00749E"
+blueBackgroundColor = "#E8F2F6"
+blueTextColor = "#00587A"
+grayColor = "#666666"
+grayBackgroundColor = "#EBE9DD"
+grayTextColor = "#595959"
+chartCategoricalColors = ["#9CBE3C", "#00749E", "#F78E1E", "#6E4BAA", "#C99A2E", "#A63D6B"]
+
+[theme.sidebar]
+primaryColor = "#B5D45C"
+backgroundColor = "#38362D"
+secondaryBackgroundColor = "#4A483E"
+textColor = "#F1F0EA"
+linkColor = "#B5D45C"
+codeBackgroundColor = "#4A483E"
+borderColor = "#67645A"
+dataframeBorderColor = "#67645A"
+dataframeHeaderBackgroundColor = "#4A483E"
 showWidgetBorder = true
+baseRadius = "8px"
+buttonRadius = "8px"
+font = "sans-serif"
+headingFont = "sans-serif"
+codeFont = "monospace"
+greenColor = "#B5D45C"
+greenTextColor = "#B5D45C"
+orangeColor = "#F2C265"
+orangeTextColor = "#F2C265"
+orangeBackgroundColor = "#4F4632"
+yellowTextColor = "#F2C265"
+yellowBackgroundColor = "#4F4632"
+redTextColor = "#F3A5A5"
+redBackgroundColor = "#523634"
+blueTextColor = "#9CD0E4"
+blueBackgroundColor = "#33454A"
+grayColor = "#BDBDB8"
+grayTextColor = "#C9C8C1"
 
 [client]
 showSidebarNavigation = false
+# Hides Streamlit's developer buttons, including Deploy, which would publish to a public host.
+toolbarMode = "minimal"
 
 [global]
-# Widgets restored from a design file pass their stored value explicitly
+# app: widgets restored from a design file pass their stored value explicitly
 # (needed for range sliders); that duplication is intentional.
 disableWidgetStateDuplicationWarning = true
 
 [server]
-# KPI exports can be large (MB).
+# app: KPI exports can be large.
 maxUploadSize = 50
 
 [browser]
+# app
 gatherUsageStats = false

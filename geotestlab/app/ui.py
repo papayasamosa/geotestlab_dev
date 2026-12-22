@@ -50,9 +50,28 @@ def need(message: str, tab: str | None = None, key: str | None = None) -> None:
         )
 
 
-def page_header(title: str, intro: str) -> None:
-    st.markdown(f"## {title}")
-    st.caption(intro)
+def page_header(title: str, intro: str, step: str = "") -> None:
+    """Which step this is, the page title, and one line on what to do here."""
+    with st.container(key="page_head"):
+        if step:
+            st.caption(step)
+        st.markdown(f"## {title}")
+        st.markdown(intro)
+
+
+def card(key: str, title: str | None = None, sub: str | None = None, help: str | None = None):
+    """A white card with an optional heading. Use as ``with ui.card("fit", "Title"):``."""
+    box = st.container(border=True, key=f"card_{key}")
+    if title:
+        box.markdown(f"#### {title}", help=help)
+    if sub:
+        box.caption(sub)
+    return box
+
+
+def kpi_row(key: str):
+    """A row of key-number cards: put ``st.metric(..., border=True)`` inside."""
+    return st.container(horizontal=True, key=f"kpis_{key}")
 
 
 def show_flash() -> None:
