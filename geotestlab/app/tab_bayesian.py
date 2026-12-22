@@ -239,7 +239,10 @@ def render(ctx: AppContext) -> None:
     )
     low, high = bayes["uplift_pi_lower"], bayes["uplift_pi_upper"]
     total_range = f"{ui.fmt_num(low, signed=True)} to {ui.fmt_num(high, signed=True)}"
-    expected = float(np.sum(bayes["y_pred_test_mean"]))
+    # Same denominator as the headline uplift_pct: the mean predictive total
+    # (uplift = actual - predictive total per draw), not the fitted-mean sum,
+    # which differs when AR(1) carries a residual into the test period.
+    expected = float(np.sum(bayes["y_test_actual"])) - float(bayes["mean_uplift"])
     range_pct = has_pct and expected > 0
     row.metric(
         "94% range",

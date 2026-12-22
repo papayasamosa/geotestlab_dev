@@ -133,6 +133,14 @@ def test_design_validate_impact_bayesian_flow(monkeypatch):
     assert bayes["method"] == "matched" and 0 <= bayes["prob_pos"] <= 1
     stale = "changed the settings since this run"
     assert not any(stale in i.value for i in at.info)
+    # The 94% range in % uses the headline uplift's denominator (predictive total).
+    expected = bayes["mean_uplift"] / (bayes["uplift_pct"] / 100)
+    low, high = bayes["uplift_pi_lower"], bayes["uplift_pi_upper"]
+    shown = next(m.value for m in at.metric if m.label == "94% range")
+    assert shown == (
+        f"{ui.fmt_pct(100 * low / expected, signed=True)} to "
+        f"{ui.fmt_pct(100 * high / expected, signed=True)}"
+    )
 
     # Switching AR(1) on with a gap explains why and blocks the run instead of failing.
     at.session_state[K.B_AR1] = True
